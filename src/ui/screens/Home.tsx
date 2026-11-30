@@ -656,7 +656,10 @@ function HistoryTab() {
         })}
         {!finished.length && <div className="empty">Aquí aparecerá cada temporada que cierres, con sus campeones y premios.</div>}
       </div>
-      <Link to="/records" className="btn block" style={{ marginTop: 12 }}>
+      <Link to="/stats" className="btn block" style={{ marginTop: 12 }}>
+        <Icon name="chart" size={18} /> Estadísticas históricas
+      </Link>
+      <Link to="/records" className="btn block" style={{ marginTop: 8 }}>
         <Icon name="star" size={18} /> Récords históricos
       </Link>
     </div>

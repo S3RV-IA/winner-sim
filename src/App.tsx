@@ -5,6 +5,7 @@ import { ensureGame } from './game/init';
 import { UiProvider } from './ui/common';
 import { Competition } from './ui/screens/Competition';
 import { Home } from './ui/screens/Home';
+import { HistoryStats } from './ui/screens/HistoryStats';
 import { LiveView } from './ui/screens/Live';
 import { MatchView } from './ui/screens/MatchView';
 import { PlayerView } from './ui/screens/PlayerView';
@@ -61,6 +62,7 @@ export function App() {
             <Route path="/p/:id" element={<PlayerView />} />
             <Route path="/season/:id" element={<SeasonView />} />
             <Route path="/records" element={<Records />} />
+            <Route path="/stats" element={<HistoryStats />} />
             <Route path="/titles/:key" element={<TitleWall />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
