@@ -1,6 +1,7 @@
 import { db } from '../db/db';
 import seed from '../data/seed.json';
 import { DEFAULT_CONFIG } from './defaults';
+import { equalitySaved } from './equality';
 import { createSeason, initialRanking } from './season';
 import { repairChampions } from './simulate';
 import type { League, Player, Team } from './types';
@@ -78,13 +79,21 @@ async function migrateFromSeed(stored: number): Promise<void> {
     const s = seedPlayers.get(p.id);
     return s ? { ...p, ...s, form: p.form } : p;
   }) as Player[];
+  // Con el modo igualdad activo, los niveles reales están apartados: se actualizan ahí y el equipo sigue igualado
+  const saved = await equalitySaved();
   const teams = (await db.teams.toArray()).map((t) => {
     const s = seedTeams.get(t.id);
     if (!s) return t;
+    const real = saved?.[t.id] ?? t;
     const prev = before(t.id, s.momentum ?? 0);
     // Sin foto de la semilla anterior (partidas muy antiguas) se toma el momento de la semilla tal cual
-    const momentum = prev === undefined ? s.momentum : Math.round(((t.momentum ?? 0) + (s.momentum ?? 0) - prev) * 10) / 10;
-    return { ...t, att: s.att, ctl: s.ctl, def: s.def, ovr: s.ovr, momentum };
+    const momentum = prev === undefined ? s.momentum : Math.round(((real.momentum ?? 0) + (s.momentum ?? 0) - prev) * 10) / 10;
+    const updated = { att: s.att, ctl: s.ctl, def: s.def, ovr: s.ovr, momentum };
+    if (saved) {
+      saved[t.id] = updated;
+      return t;
+    }
+    return { ...t, ...updated };
   }) as Team[];
   await db.transaction('rw', db.players, db.teams, db.meta, async () => {
     await db.players.bulkPut(players);
@@ -92,6 +101,7 @@ async function migrateFromSeed(stored: number): Promise<void> {
     await db.meta.bulkPut([
       { key: 'seedVersion', value: SEED_VERSION },
       { key: 'seedMomentum', value: seedMomentum() },
+      ...(saved ? [{ key: 'equality', value: saved }] : []),
     ]);
   });
 }

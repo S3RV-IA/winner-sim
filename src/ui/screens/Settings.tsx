@@ -1,7 +1,9 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { db } from '../../db/db';
 import { exportBackup, importBackup } from '../../game/backup';
 import { DEFAULT_CONFIG } from '../../game/defaults';
+import { equalitySaved, setEqualityMode } from '../../game/equality';
 import { resetGame } from '../../game/init';
 import type { Config, LeagueId } from '../../game/types';
 import { AppBar, Stepper, useUi } from '../common';
@@ -12,6 +14,7 @@ import { FLAGS } from '../labels';
 export function Settings() {
   const { config, leagues, season } = useWorld();
   const ui = useUi();
+  const equality = useLiveQuery(() => equalitySaved());
   const [draft, setDraft] = useState<Config>(config);
   const file = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
@@ -124,6 +127,30 @@ export function Settings() {
             type="checkbox"
             checked={draft.traits !== false}
             onChange={(e) => setDraft({ ...draft, traits: e.target.checked })}
+            style={{ width: 22, height: 22, accentColor: 'var(--accent)' }}
+          />
+        </label>
+
+        {/* Se aplica al momento (cambia los niveles de la partida), sin pasar por «Guardar ajustes» */}
+        <label className="card row" style={{ marginTop: 12 }}>
+          <div className="grow">
+            Modo igualdad
+            <div className="small muted">
+              Todos los equipos a 50 de nivel, los de historia mediana a 55 y los grandes a 60. Al desactivarlo vuelven los niveles reales.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={!!equality}
+            onChange={async (e) => {
+              const on = e.target.checked;
+              const msg = on
+                ? '¿Activar el modo igualdad? Los niveles de todos los equipos pasarán a 50, 55 o 60. El palmarés y las temporadas no cambian.'
+                : '¿Desactivar el modo igualdad? Los equipos recuperarán sus niveles reales.';
+              if (!confirm(msg)) return;
+              await ui.run(on ? 'Igualando equipos…' : 'Recuperando niveles…', () => setEqualityMode(on));
+              ui.toast(on ? 'Modo igualdad activado' : 'Niveles reales recuperados');
+            }}
             style={{ width: 22, height: 22, accentColor: 'var(--accent)' }}
           />
         </label>
