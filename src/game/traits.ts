@@ -15,6 +15,8 @@ export interface TraitContext {
   lostFirstLeg: boolean;
   /** El rival tiene al menos 3 puntos más de nivel. */
   underdog: boolean;
+  /** Modo igualdad activo. */
+  equality?: boolean;
 }
 
 interface TraitEffect {
@@ -123,8 +125,8 @@ export const TRAITS: Record<string, Trait[]> = {
     },
     {
       name: 'Desgaste en la Bundesliga',
-      description: 'En la Bundesliga: un 15 % más de probabilidad de no ganar (empatar o perder).',
-      when: (c) => c.comp === 'league',
+      description: 'En la Bundesliga: un 15 % más de probabilidad de no ganar (empatar o perder). No se aplica en el modo igualdad.',
+      when: (c) => c.comp === 'league' && !c.equality,
       // −0,1 en el modelo ≈ +15 % de probabilidad de no ganar de media contra los equipos de la Bundesliga
       effect: { win: -0.1 },
     },
@@ -282,7 +284,7 @@ export function boostFor(teamId: string, ctx: TraitContext): TeamBoost | undefin
 }
 
 /** Rasgos activos de local y visitante en un partido concreto. `ovrOf` = nivel actual de cada equipo. */
-export function matchBoosts(m: Match, comp: Competition, leg1: Match | undefined, ovrOf: (teamId: string) => number): [TeamBoost | undefined, TeamBoost | undefined] {
+export function matchBoosts(m: Match, comp: Competition, leg1: Match | undefined, ovrOf: (teamId: string) => number, equality = false): [TeamBoost | undefined, TeamBoost | undefined] {
   const kind = comp.rounds.find((r) => r.round === m.round)?.kind;
   const ctx = (teamId: string, oppId: string, isHome: boolean): TraitContext => ({
     comp: comp.type,
@@ -295,6 +297,7 @@ export function matchBoosts(m: Match, comp: Competition, leg1: Match | undefined
     // En la ida, este equipo era el local si ahora es el visitante
     lostFirstLeg: !!leg1?.score && (leg1.homeId === teamId ? leg1.score[0] < leg1.score[1] : leg1.score[1] < leg1.score[0]),
     underdog: ovrOf(oppId) - ovrOf(teamId) >= 3,
+    equality,
   });
   return [boostFor(m.homeId, ctx(m.homeId, m.awayId, true)), boostFor(m.awayId, ctx(m.awayId, m.homeId, false))];
 }

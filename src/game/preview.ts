@@ -18,13 +18,13 @@ export interface MatchPreview {
 const MARGIN = 1.06;
 
 /** Pronóstico de un partido pendiente con el mismo cálculo que usa el motor. */
-export function previewMatch(m: Match, comp: Competition, home: Team, away: Team, leg1: Match | undefined, config: Config): MatchPreview {
+export function previewMatch(m: Match, comp: Competition, home: Team, away: Team, leg1: Match | undefined, config: Config, equality = false): MatchPreview {
   const side = (t: Team) => ({ ...currentRatings(t), form: t.form });
   const h = side(home);
   const a = side(away);
   if (config.traits !== false) {
     const ovr = (id: string) => currentOvr(id === home.id ? home : away);
-    const [bh, ba] = matchBoosts(m, comp, leg1, ovr);
+    const [bh, ba] = matchBoosts(m, comp, leg1, ovr, equality);
     Object.assign(h, { boost: bh });
     Object.assign(a, { boost: ba });
   }

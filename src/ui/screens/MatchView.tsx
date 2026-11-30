@@ -12,6 +12,7 @@ import { minuteLabel } from '../labels';
 import { useWide } from '../liveStats';
 import { EventLine, HeadToHeadCard, LineupPanel, Prediction, TeamStats, TeamStatusCard, TraitBadges } from '../MatchParts';
 import { headToHead, previewMatch, teamSnapshot } from '../../game/preview';
+import { equalitySaved } from '../../game/equality';
 import { useWorld } from '../world';
 
 type MatchTab = 'summary' | 'stats' | 'players';
@@ -29,6 +30,7 @@ export function MatchView() {
   const wide = useWide();
   const [manual, setManual] = useState(false);
   const [momentOpen, setMomentOpen] = useState(false);
+  const equality = useLiveQuery(async () => !!(await equalitySaved()));
   const moment = useLiveQuery(() => db.moments.where('matchId').equals(id!).first(), [id]);
   const season = useLiveQuery(() => (match ? db.seasons.get(match.seasonId) : undefined), [match?.seasonId]);
   const h2h = useLiveQuery(() => (match ? headToHead(match.homeId, match.awayId) : undefined), [match?.homeId, match?.awayId, match?.status]);
@@ -120,7 +122,7 @@ export function MatchView() {
 
       {!played && (
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 12px' }}>
-          <Prediction preview={previewMatch(match, comp, home, away, firstLeg, config)} home={home} away={away} />
+          <Prediction preview={previewMatch(match, comp, home, away, firstLeg, config, equality)} home={home} away={away} />
           {snaps && <TeamStatusCard home={home} away={away} snaps={snaps} />}
           {h2h &&<HeadToHeadCard team={home} rival={away} h2h={h2h} />}
         </div>

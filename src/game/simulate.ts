@@ -8,6 +8,7 @@ import { bracketPairs, nextKnockoutMatches, roundWinners } from './season';
 import { computeStandings } from './standings';
 import { currentOvr, currentRatings } from './level';
 import { matchBoosts } from './traits';
+import { equalitySaved } from './equality';
 import { summarize, type Competition, type Match, type Player, type PlayerCompStats, type StoredResult, type Team } from './types';
 
 /** Equipos y jugadores en memoria durante una tanda de simulación. */
@@ -31,11 +32,11 @@ class World {
   }
 
   /** Equipos listos para el motor, con sus rasgos históricos evaluados para este partido. */
-  pair(m: Match, comp: Competition, leg1: Match | undefined, useTraits: boolean): [SimTeam, SimTeam] {
+  pair(m: Match, comp: Competition, leg1: Match | undefined, useTraits: boolean, equality = false): [SimTeam, SimTeam] {
     const home = this.sim(m.homeId, m);
     const away = this.sim(m.awayId, m);
     if (!useTraits) return [home, away];
-    [home.boost, away.boost] = matchBoosts(m, comp, leg1, (id) => currentOvr(this.teams.get(id)!));
+    [home.boost, away.boost] = matchBoosts(m, comp, leg1, (id) => currentOvr(this.teams.get(id)!), equality);
     return [home, away];
   }
 
@@ -154,6 +155,7 @@ export async function play(opts: { maxSlot?: number; matchIds?: string[]; focusC
   const config = await getConfig();
   const seasonId = (await db.meta.get('currentSeason'))!.value as number;
   const world = await World.load();
+  const equality = !!(await equalitySaved());
   const comps = new Map((await db.competitions.where('seasonId').equals(seasonId).toArray()).map((c) => [c.id, c]));
   const ids = opts.matchIds ? new Set(opts.matchIds) : null;
   const maxSlot = opts.maxSlot ?? Number.POSITIVE_INFINITY;
@@ -189,7 +191,7 @@ export async function play(opts: { maxSlot?: number; matchIds?: string[]; focusC
       const matchOpts: MatchOptions = { neutral: m.neutral, knockout: m.knockout, bigMatch: isBigMatch(m, comp) };
       const leg1 = m.firstLegId ? playedNow.get(m.firstLegId) ?? (await db.matches.get(m.firstLegId)) : undefined;
       if (leg1?.score) matchOpts.firstLeg = [leg1.score[1], leg1.score[0]];
-      const [home, away] = world.pair(m, comp, leg1, config.traits !== false);
+      const [home, away] = world.pair(m, comp, leg1, config.traits !== false, equality);
       const r = simulateMatch(home, away, config.sim, matchOpts, m.seed);
       m.status = 'played';
       summarize(m, r);
@@ -254,7 +256,7 @@ export async function setManualResult(matchId: string, score: [number, number]) 
   const old = m.status === 'played' ? await db.results.get(m.id) : undefined;
   if (old) await applyStats(m, comp, old, world, -1);
   const leg1 = m.firstLegId ? await db.matches.get(m.firstLegId) : undefined;
-  const [home, away] = world.pair(m, comp, leg1, config.traits !== false);
+  const [home, away] = world.pair(m, comp, leg1, config.traits !== false, !!(await equalitySaved()));
   const r = simulateMatch(home, away, config.sim, await matchOptions(m, comp, score), m.seed + 1);
   m.status = 'played';
   summarize(m, r);
