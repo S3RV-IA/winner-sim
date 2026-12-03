@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../../db/db';
 import { monthOf, weekOf } from '../../game/calendar';
 import { canCloseSeason, closeSeason } from '../../game/endSeason';
 import { currentOvr } from '../../game/level';
 import { computeStandings } from '../../game/standings';
+import { resumeStalled } from '../../game/simulate';
 import { avgRating } from '../../game/stats';
 import type { Competition, CompType, LeagueId, Match, PlayerCompStats } from '../../game/types';
 import { playNextDate, playSeason } from '../actions';
@@ -62,6 +63,17 @@ function CompetitionsTab() {
   const seasonMatches = useLiveQuery(() => db.matches.where('seasonId').equals(season.id).toArray(), [season.id]);
   const seasonStats = useLiveQuery(() => db.stats.where('seasonId').equals(season.id).toArray(), [season.id]);
   const closable = useLiveQuery(() => canCloseSeason(season.id), [season.id, comps]);
+  // Sin partidos pendientes pero sin poder cerrar: alguna competición se quedó a medias (simulación interrumpida)
+  const stuck = !!comps && !!seasonMatches && closable === false && !seasonMatches.some((m) => m.status === 'scheduled');
+  useEffect(() => {
+    if (!stuck) return;
+    resumeStalled(season.id)
+      .then((n) => {
+        if (n) ui.toast('Temporada reanudada: se completaron las competiciones que quedaron a medias');
+      })
+      .catch((e) => ui.toast(`No se pudo reanudar la temporada: ${e instanceof Error ? e.message : e}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stuck, season.id]);
   if (!comps || !seasonMatches || !seasonStats) return <div className="empty">Cargando la temporada…</div>;
   const pending = seasonMatches.filter((m) => m.status === 'scheduled');
   const matchesByComp = new Map<string, Match[]>();

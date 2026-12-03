@@ -3,7 +3,7 @@ import seed from '../data/seed.json';
 import { DEFAULT_CONFIG } from './defaults';
 import { equalitySaved } from './equality';
 import { createSeason, initialRanking } from './season';
-import { repairChampions } from './simulate';
+import { repairChampions, resumeStalled } from './simulate';
 import type { League, Player, Team } from './types';
 
 export const SEED_VERSION = seed.version;
@@ -24,6 +24,12 @@ async function createIfMissing(): Promise<void> {
     if (!(await db.meta.get('championsChecked'))) {
       await repairChampions();
       await db.meta.put({ key: 'championsChecked', value: true });
+    }
+    // Competiciones atascadas por una simulación interrumpida
+    const current = (await db.meta.get('currentSeason'))?.value as number | undefined;
+    if (current !== undefined && (await db.seasons.get(current))?.status === 'active') {
+      // Si falla, la pantalla de inicio lo vuelve a intentar y muestra el error
+      await resumeStalled(current).catch((e) => console.error('No se pudo reanudar la temporada', e));
     }
     return;
   }

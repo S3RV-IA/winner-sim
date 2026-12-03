@@ -353,6 +353,30 @@ async function finish(comp: Competition, championId: string, runnerUpId: string)
   await db.trophies.add({ seasonId: comp.seasonId, teamId: championId, compType: comp.type, compId: comp.id, compName: comp.name });
 }
 
+/**
+ * Desatasca competiciones que se quedaron sin partidos pendientes pero sin terminar ni crear la ronda siguiente
+ * (por ejemplo, si la app se cerró en mitad de una simulación, justo después de guardar los partidos).
+ * Devuelve cuántas competiciones ha movido.
+ */
+export async function resumeStalled(seasonId: number): Promise<number> {
+  let moved = 0;
+  for (let pass = 0; pass < 20; pass++) {
+    const comps = await db.competitions.where('seasonId').equals(seasonId).filter((c) => c.status !== 'finished').toArray();
+    let changed = false;
+    for (const comp of comps) {
+      const matches = await db.matches.where('compId').equals(comp.id).toArray();
+      if (!matches.length || matches.some((m) => m.status !== 'played')) continue;
+      const { finished, created } = await advanceCompetition(comp);
+      if (finished || created.length) {
+        moved++;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return moved;
+}
+
 /** Comprueba si una competición avanza de ronda o termina. Devuelve la competición si acaba de terminar. */
 export async function advanceCompetition(comp: Competition): Promise<{ finished: Competition | null; created: Match[] }> {
   const none = { finished: null, created: [] };
@@ -375,7 +399,8 @@ export async function advanceCompetition(comp: Competition): Promise<{ finished:
     return { finished: comp, created: [] };
   }
 
-  const info = comp.rounds.find((r) => r.round === maxRound)!;
+  const info = comp.rounds.find((r) => r.round === maxRound);
+  if (!info) return none;
   if (matches.some((m) => m.round === maxRound && m.status !== 'played')) return none;
 
   let newMatches: Match[] = [];
