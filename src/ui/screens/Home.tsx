@@ -8,6 +8,7 @@ import { currentOvr } from '../../game/level';
 import { computeStandings } from '../../game/standings';
 import { resumeStalled } from '../../game/simulate';
 import { avgRating } from '../../game/stats';
+import { rerollAll } from '../../game/swing';
 import type { Competition, CompType, LeagueId, Match, PlayerCompStats } from '../../game/types';
 import { playNextDate, playSeason } from '../actions';
 import { AppBar, Crest, Rating, Tabs, useTab, useUi, useUrlParam } from '../common';
@@ -346,6 +347,7 @@ function describeWeek(matches: Match[], comps: Competition[]) {
 
 function TeamsTab() {
   const { leagues, teams } = useWorld();
+  const ui = useUi();
   const [league, setLeague] = useState<LeagueId>('esp');
   const list = leagues.find((l) => l.id === league)!.teams.map((id) => teams.get(id)!).sort((a, b) => b.ovr - a.ovr || currentOvr(b) - currentOvr(a));
   return (
@@ -357,6 +359,17 @@ function TeamsTab() {
           </button>
         ))}
       </div>
+      <button
+        className="btn block"
+        style={{ margin: '6px 0 10px' }}
+        onClick={async () => {
+          if (!confirm('¿Repetir el sorteo de todos los equipos? Se vuelve a repartir quién tiene una buena (+3) o una mala temporada (−5). Los partidos ya jugados no cambian.')) return;
+          const ok = await ui.run('Repitiendo el sorteo…', () => rerollAll().then(() => true));
+          if (ok) ui.toast('Sorteo repetido en todas las ligas');
+        }}
+      >
+        <Icon name="dice" size={18} /> Repetir sorteo de todos los equipos
+      </button>
       <div className="grid3" style={{ marginTop: 6 }}>
         {list.map((t) => (
           <Link key={t.id} to={`/t/${t.id}`} className="card" style={{ padding: '14px 8px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }}>

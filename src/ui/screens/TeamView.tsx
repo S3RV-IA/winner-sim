@@ -12,6 +12,7 @@ import { COMP_TROPHY_LABEL } from '../labels';
 import { injuryWeeksLeft, useCurrentWeek } from '../injury';
 import { useWorld } from '../world';
 import { TRAITS } from '../../game/traits';
+import { rerollTeam } from '../../game/swing';
 import { RIVALS, headToHead } from '../../game/preview';
 import { HeadToHeadCard, MomentRow } from '../MatchParts';
 import { currentOvr, currentRatings, weightedOvr } from '../../game/level';
@@ -37,6 +38,7 @@ export function Bar({ label, value, color = 'var(--accent)' }: { label: string; 
 export function TeamView() {
   const { id } = useParams();
   const { teams, leagues, season, config } = useWorld();
+  const ui = useUi();
   const team = teams.get(id!);
   const [tab, setTab] = useTab<TeamTab>('squad');
   const [edit, setEdit] = useState(false);
@@ -123,19 +125,30 @@ export function TeamView() {
               <div className="small muted">Racha</div>
             </div>
           </div>
-          {swing !== 0 && (
-            <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface-2)', borderRadius: 10, padding: '8px 10px' }}>
+          <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface-2)', borderRadius: 10, padding: '8px 10px' }}>
+            {swing !== 0 && (
               <b className="tnum" style={{ fontSize: 18, whiteSpace: 'nowrap', color: swing > 0 ? 'var(--win)' : 'var(--loss)' }}>
                 {swing > 0 ? `▲ +${swing}` : `▼ −${-swing}`}
               </b>
-              <div>
-                <div className="bold small">{swing > 0 ? 'Buena temporada' : 'Mala temporada'}</div>
-                <div className="small muted">
-                  {swing > 0 ? 'Juega por encima de su nivel habitual' : 'Juega por debajo de su nivel habitual'} hasta el final de la temporada {season.label}.
-                </div>
+            )}
+            <div className="grow">
+              <div className="bold small">{swing > 0 ? 'Buena temporada' : swing < 0 ? 'Mala temporada' : 'Temporada normal'}</div>
+              <div className="small muted">
+                {swing > 0 ? 'Por encima de su nivel habitual' : swing < 0 ? 'Por debajo de su nivel habitual' : 'En su nivel habitual'} en la {season.label}
               </div>
             </div>
-          )}
+            <button
+              className="btn"
+              style={{ flex: 'none', background: 'var(--surface)' }}
+              aria-label="Repetir el sorteo de este equipo"
+              onClick={async () => {
+                const now = await rerollTeam(team.id);
+                ui.toast(`${team.short}: ${now > 0 ? `buena temporada (+${now})` : now < 0 ? `mala temporada (−${-now})` : 'temporada normal'}`);
+              }}
+            >
+              <Icon name="dice" size={18} /> Repetir
+            </button>
+          </div>
           <div className="small muted" style={{ padding: '8px 4px 0' }}>
             El nivel histórico refleja el peso y la identidad del club. El momento (largo plazo) y la racha (últimos partidos) suben o bajan el nivel con el que
             juega hoy. Además, al empezar cada temporada un sorteo puede darle una buena (+3) o una mala temporada (−5).

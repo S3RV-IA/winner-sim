@@ -27,3 +27,23 @@ export async function rollIfUnplayed(seasonId: number): Promise<void> {
   rollSeason(teams);
   await db.teams.bulkPut(teams);
 }
+
+/** Repite el sorteo de todos los equipos para la temporada en curso. Los partidos ya jugados no cambian. */
+export async function rerollAll(): Promise<void> {
+  await db.transaction('rw', db.teams, async () => {
+    const teams = await db.teams.toArray();
+    rollSeason(teams);
+    await db.teams.bulkPut(teams);
+  });
+}
+
+/** Repite el sorteo de un solo equipo. Siempre sale algo distinto a lo que tenía. */
+export async function rerollTeam(teamId: string): Promise<number> {
+  return db.transaction('rw', db.teams, async () => {
+    const before = (await db.teams.get(teamId))?.swing;
+    let swing = rollSwing();
+    while (swing === before) swing = rollSwing();
+    await db.teams.update(teamId, { swing });
+    return swing;
+  });
+}
