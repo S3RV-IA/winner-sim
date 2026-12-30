@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from './defaults';
 import { equalitySaved } from './equality';
 import { createSeason, initialRanking } from './season';
 import { repairChampions, resumeStalled } from './simulate';
+import { rollIfUnplayed, rollSeason } from './swing';
 import type { League, Player, Team } from './types';
 
 export const SEED_VERSION = seed.version;
@@ -30,12 +31,14 @@ async function createIfMissing(): Promise<void> {
     if (current !== undefined && (await db.seasons.get(current))?.status === 'active') {
       // Si falla, la pantalla de inicio lo vuelve a intentar y muestra el error
       await resumeStalled(current).catch((e) => console.error('No se pudo reanudar la temporada', e));
+      await rollIfUnplayed(current);
     }
     return;
   }
   const leagues = seed.leagues as League[];
   const teams = seed.teams.map((t) => ({ ...t, form: 0 })) as Team[];
   const players = seed.players.map((p) => ({ ...p, form: 0 })) as Player[];
+  rollSeason(teams);
   const teamMap = new Map(teams.map((t) => [t.id, t]));
   const bundle = createSeason({
     seasonId: 1,

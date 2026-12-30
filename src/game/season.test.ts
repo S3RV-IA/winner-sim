@@ -58,6 +58,9 @@ describe('temporada completa', () => {
     const awards = await db.awards.where('seasonId').equals(1).toArray();
     expect(awards.find((a) => a.type === 'ballonDor')).toBeTruthy();
     expect(awards.filter((a) => a.type === 'leagueTopScorer')).toHaveLength(6);
+    // Cada equipo llega a la temporada nueva con su sorteo: mala (−5), normal o buena (+3)
+    const swings = (await db.teams.toArray()).map((t) => t.swing);
+    expect(new Set(swings)).toEqual(new Set([-5, 0, 3]));
     const comps2 = await db.competitions.where('seasonId').equals(2).toArray();
     expect(comps2).toHaveLength(22);
     // Supercopa de Europa: campeón de Champions contra campeón de Europa League

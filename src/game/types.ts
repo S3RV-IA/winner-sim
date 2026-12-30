@@ -28,6 +28,8 @@ export interface Team {
   form: number;
   /** Momento del club (largo plazo, en puntos): cuánto rinde hoy por encima o por debajo de su nivel histórico. */
   momentum?: number;
+  /** Sorteo de esta temporada, en puntos: −5 (mala), +3 (buena) o 0. Se renueva en cada temporada y no se acumula. */
+  swing?: number;
 }
 
 export interface Player extends PlayerAttrs {

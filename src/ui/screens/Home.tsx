@@ -370,6 +370,11 @@ function TeamsTab() {
                 <span style={{ color: currentOvr(t) > t.ovr ? 'var(--win)' : 'var(--loss)' }}> → {currentOvr(t)}</span>
               )}
             </div>
+            {!!t.swing && (
+              <div className="small bold tnum" style={{ color: t.swing > 0 ? 'var(--win)' : 'var(--loss)' }}>
+                {t.swing > 0 ? `▲ +${t.swing}` : `▼ −${-t.swing}`} temporada
+              </div>
+            )}
           </Link>
         ))}
       </div>

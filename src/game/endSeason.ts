@@ -3,6 +3,7 @@ import { seasonStartPlayerForm, seasonStartTeamForm } from '../engine/form';
 import type { MatchEvent } from '../engine/types';
 import { ballonDorScore, type TeamHonors } from './awards';
 import { currentOvr } from './level';
+import { rollSeason } from './swing';
 import { createSeason } from './season';
 import { computeStandings } from './standings';
 import { avgRating } from './stats';
@@ -159,6 +160,7 @@ export async function closeSeason(): Promise<number> {
 
   // 4) Momento del club (largo plazo): vuelve poco a poco hacia su nivel histórico (−15 % por temporada)
   //    y se mueve según haya quedado por encima o por debajo de lo esperado por su nivel.
+  //    Lo esperado incluye el sorteo de la temporada, así que una mala temporada sorteada no deja secuelas.
   for (const lg of leagues) {
     const table = tables[lg.id];
     const expected = [...lg.teams].sort((a, b) => currentOvr(teams.get(b)!) - currentOvr(teams.get(a)!));
@@ -195,7 +197,8 @@ export async function closeSeason(): Promise<number> {
     r.players = r.players.filter((l) => l.goals || l.assists || l.id === r.mvp);
   }
 
-  // 7) Nueva temporada
+  // 7) Nueva temporada: antes, el sorteo de cómo llega cada equipo
+  rollSeason(teams.values());
   const ranked = Object.fromEntries(leagues.map((lg) => [lg.id, tables[lg.id].map((r) => r.teamId)])) as Record<LeagueId, string[]>;
   const cupWinners = Object.fromEntries(comps.filter((c) => c.type === 'cup' && c.championId).map((c) => [c.leagueId, c.championId])) as Partial<Record<LeagueId, string>>;
   const cupRunnersUp = Object.fromEntries(comps.filter((c) => c.type === 'cup' && c.runnerUpId).map((c) => [c.leagueId, c.runnerUpId])) as Partial<Record<LeagueId, string>>;

@@ -46,6 +46,7 @@ export function TeamView() {
   const league = leagues.find((l) => l.id === team.leagueId)!;
   const now = currentRatings(team);
   const momentum = team.momentum ?? 0;
+  const swing = team.swing ?? 0;
   const table = leagueMatches ? computeStandings(league.teams, leagueMatches, league.id) : [];
   const pos = table.findIndex((r) => r.teamId === team.id);
   const row = table[pos];
@@ -122,9 +123,22 @@ export function TeamView() {
               <div className="small muted">Racha</div>
             </div>
           </div>
+          {swing !== 0 && (
+            <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface-2)', borderRadius: 10, padding: '8px 10px' }}>
+              <b className="tnum" style={{ fontSize: 18, whiteSpace: 'nowrap', color: swing > 0 ? 'var(--win)' : 'var(--loss)' }}>
+                {swing > 0 ? `▲ +${swing}` : `▼ −${-swing}`}
+              </b>
+              <div>
+                <div className="bold small">{swing > 0 ? 'Buena temporada' : 'Mala temporada'}</div>
+                <div className="small muted">
+                  {swing > 0 ? 'Juega por encima de su nivel habitual' : 'Juega por debajo de su nivel habitual'} hasta el final de la temporada {season.label}.
+                </div>
+              </div>
+            </div>
+          )}
           <div className="small muted" style={{ padding: '8px 4px 0' }}>
             El nivel histórico refleja el peso y la identidad del club. El momento (largo plazo) y la racha (últimos partidos) suben o bajan el nivel con el que
-            juega hoy.
+            juega hoy. Además, al empezar cada temporada un sorteo puede darle una buena (+3) o una mala temporada (−5).
           </div>
           {(TRAITS[team.id] ?? []).length > 0 && (
             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
