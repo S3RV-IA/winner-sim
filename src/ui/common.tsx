@@ -123,6 +123,37 @@ export function FormDots({ last }: { last: StandingRow['last'] }) {
 }
 
 /** Flecha de forma: verde si está en racha, roja si está en mala racha. */
+/** Puntos que suma o resta esta temporada: «▲ +3» o «▼ −5». Nada si está en su nivel habitual. */
+export function SwingBadge({ value, size }: { value: number | undefined; size?: number }) {
+  if (!value) return null;
+  return (
+    <b className="tnum" style={{ whiteSpace: 'nowrap', fontSize: size, color: value > 0 ? 'var(--win)' : 'var(--loss)' }}>
+      {value > 0 ? `▲ +${value}` : `▼ −${-value}`}
+    </b>
+  );
+}
+
+/** Cómo le ha ido en el sorteo de la temporada a un equipo o un jugador, con el botón para repetirlo. */
+export function SwingCard({ swing = 0, season, onReroll }: { swing?: number; season: string; onReroll: () => void }) {
+  return (
+    <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface-2)', borderRadius: 10, padding: '8px 10px' }}>
+      <SwingBadge value={swing} size={18} />
+      <div className="grow">
+        <div className="bold small">{swingName(swing)}</div>
+        <div className="small muted">
+          {swing > 0 ? 'Por encima de su nivel habitual' : swing < 0 ? 'Por debajo de su nivel habitual' : 'En su nivel habitual'} en la {season}
+        </div>
+      </div>
+      <button className="btn" style={{ flex: 'none', background: 'var(--surface)' }} aria-label="Repetir el sorteo" onClick={onReroll}>
+        <Icon name="dice" size={18} /> Repetir
+      </button>
+    </div>
+  );
+}
+
+const swingName = (s: number) => (s > 0 ? 'Buena temporada' : s < 0 ? 'Mala temporada' : 'Temporada normal');
+export const swingText = (s: number) => (s ? `${swingName(s).toLowerCase()} (${s > 0 ? '+' : '−'}${Math.abs(s)})` : 'temporada normal');
+
 export function FormArrow({ form }: { form: number }) {
   if (Math.abs(form) < 0.15) return <span className="muted small" style={{ marginLeft: 4 }}>=</span>;
   return <Icon name={form > 0 ? 'up' : 'down'} size={20} color={form > 0 ? 'var(--win)' : 'var(--loss)'} />;

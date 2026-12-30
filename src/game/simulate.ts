@@ -7,6 +7,8 @@ import { applyLine, emptyStats } from './stats';
 import { bracketPairs, nextKnockoutMatches, roundWinners } from './season';
 import { computeStandings } from './standings';
 import { currentOvr, currentRatings } from './level';
+import { isBanned, liftBans, serveBan } from './bans';
+import { seasonPlayer } from './swing';
 import { matchBoosts } from './traits';
 import { equalitySaved } from './equality';
 import { summarize, type Competition, type Match, type Player, type PlayerCompStats, type StoredResult, type Team } from './types';
@@ -40,15 +42,20 @@ class World {
     return [home, away];
   }
 
-  /** Equipo para el motor. Con un partido, sin los lesionados en esa fecha. */
+  /** Plantillas de los dos equipos de un partido. */
+  squads(m: Match): Player[] {
+    return [...(this.byTeam.get(m.homeId) ?? []), ...(this.byTeam.get(m.awayId) ?? [])];
+  }
+
+  /** Equipo para el motor. Con un partido, sin los lesionados en esa fecha ni los sancionados. */
   sim(teamId: string, m?: Match): SimTeam {
     const t = this.teams.get(teamId)!;
     const week = m ? weekOf(m.slot) : 0;
-    const fit = (p: Player) => !m || !p.injury || p.injury.seasonId !== m.seasonId || week >= p.injury.untilWeek;
+    const fit = (p: Player) => !m || (!isBanned(p, m) && (!p.injury || p.injury.seasonId !== m.seasonId || week >= p.injury.untilWeek));
     const now = currentRatings(t);
     return {
       id: t.id, name: t.name, short: t.short, att: now.att, ctl: now.ctl, def: now.def, form: t.form, penaltyTaker: t.penaltyTaker ?? undefined,
-      players: (this.byTeam.get(teamId) ?? []).filter(fit).map((p) => ({ ...p })),
+      players: (this.byTeam.get(teamId) ?? []).filter(fit).map((p) => ({ ...seasonPlayer(p) })),
     };
   }
 
@@ -92,7 +99,16 @@ function applyForm(world: World, m: Match, r: MatchResult) {
     if (line.rating <= 0) continue;
     const p = world.players.get(line.id);
     if (!p) continue;
-    p.form = nextPlayerForm(p.form, line.rating, p.ovr);
+    p.form = nextPlayerForm(p.form, line.rating, seasonPlayer(p).ovr);
+    world.dirtyPlayers.add(p.id);
+  }
+  // Expulsiones: los sancionados que se han perdido este partido ya han cumplido, y los expulsados hoy se pierden el siguiente
+  for (const p of world.squads(m)) if (serveBan(p, m)) world.dirtyPlayers.add(p.id);
+  for (const e of r.events) {
+    if (e.t !== 'card' || e.color !== 'R') continue;
+    const p = world.players.get(e.player);
+    if (!p) continue;
+    p.ban = { matchId: m.id, seasonId: m.seasonId, slot: m.slot };
     world.dirtyPlayers.add(p.id);
   }
   // Lesiones: baja desde la semana siguiente durante las semanas indicadas
@@ -255,6 +271,7 @@ export async function setManualResult(matchId: string, score: [number, number]) 
   const world = await World.load();
   const old = m.status === 'played' ? await db.results.get(m.id) : undefined;
   if (old) await applyStats(m, comp, old, world, -1);
+  for (const p of world.squads(m)) if (liftBans(p, m.id)) world.dirtyPlayers.add(p.id);
   const leg1 = m.firstLegId ? await db.matches.get(m.firstLegId) : undefined;
   const [home, away] = world.pair(m, comp, leg1, config.traits !== false, !!(await equalitySaved()));
   const r = simulateMatch(home, away, config.sim, await matchOptions(m, comp, score), m.seed + 1);
@@ -280,6 +297,8 @@ export async function resetMatch(matchId: string) {
   if (await hasLaterRound(comp, m)) throw new Error('Esta eliminatoria ya tiene rondas posteriores');
   const world = await World.load();
   await applyStats(m, comp, old, world, -1);
+  for (const p of world.squads(m)) if (liftBans(p, m.id)) world.dirtyPlayers.add(p.id);
+  await world.flush();
   m.status = 'scheduled';
   m.score = m.penalties = m.extraTime = m.winner = m.manual = undefined;
   await db.matches.put(m);

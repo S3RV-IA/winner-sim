@@ -11,7 +11,7 @@ import { avgRating } from '../../game/stats';
 import { rerollAll } from '../../game/swing';
 import type { Competition, CompType, LeagueId, Match, PlayerCompStats } from '../../game/types';
 import { playNextDate, playSeason } from '../actions';
-import { AppBar, Crest, Rating, Tabs, useTab, useUi, useUrlParam } from '../common';
+import { AppBar, Crest, Rating, SwingBadge, Tabs, useTab, useUi, useUrlParam } from '../common';
 import { Icon } from '../Icon';
 import { COMP_COLORS, EURO_TITLES, FLAGS } from '../labels';
 import { MomentRow } from '../MatchParts';
@@ -363,7 +363,7 @@ function TeamsTab() {
         className="btn block"
         style={{ margin: '6px 0 10px' }}
         onClick={async () => {
-          if (!confirm('¿Repetir el sorteo de todos los equipos? Se vuelve a repartir quién tiene una buena (+3) o una mala temporada (−5). Los partidos ya jugados no cambian.')) return;
+          if (!confirm('¿Repetir el sorteo de todos los equipos y sus jugadores? Se vuelve a repartir quién tiene una buena o una mala temporada. Los partidos ya jugados no cambian.')) return;
           const ok = await ui.run('Repitiendo el sorteo…', () => rerollAll().then(() => true));
           if (ok) ui.toast('Sorteo repetido en todas las ligas');
         }}
@@ -384,8 +384,8 @@ function TeamsTab() {
               )}
             </div>
             {!!t.swing && (
-              <div className="small bold tnum" style={{ color: t.swing > 0 ? 'var(--win)' : 'var(--loss)' }}>
-                {t.swing > 0 ? `▲ +${t.swing}` : `▼ −${-t.swing}`} temporada
+              <div className="small">
+                <SwingBadge value={t.swing} />
               </div>
             )}
           </Link>

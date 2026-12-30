@@ -53,6 +53,25 @@ describe('temporada completa', () => {
     expect(table[0].played).toBe(38);
     expect(esp.championId).toBe(table[0].teamId);
 
+    // Ningún expulsado juega el siguiente partido de su equipo, sea de la competición que sea
+    const all = (await db.matches.where('seasonId').equals(1).toArray()).sort((x, y) => x.slot - y.slot);
+    const results = new Map((await db.results.where('seasonId').equals(1).toArray()).map((r) => [r.id, r]));
+    let reds = 0;
+    let served = 0;
+    for (const m of all)
+      for (const e of results.get(m.id)!.events) {
+        if (e.t !== 'card' || e.color !== 'R') continue;
+        reds++;
+        const teamId = e.side === 0 ? m.homeId : m.awayId;
+        const following = all.find((x) => x.slot > m.slot && (x.homeId === teamId || x.awayId === teamId));
+        if (!following) continue;
+        served++;
+        expect(results.get(following.id)!.players.some((l) => l.id === e.player), `${e.player} en ${following.id}`).toBe(false);
+      }
+    expect(served).toBeGreaterThan(50);
+    expect(reds / all.length).toBeLessThan(0.075);
+    console.log(`Rojas: ${reds} en ${all.length} partidos`);
+
     const next = await closeSeason();
     expect(next).toBe(2);
     const awards = await db.awards.where('seasonId').equals(1).toArray();

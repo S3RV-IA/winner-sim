@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { db } from '../../db/db';
 import { expectedRating } from '../../engine/form';
 import { avgRating } from '../../game/stats';
-import { AppBar, Crest, FormArrow, Rating } from '../common';
+import { pendingBan } from '../../game/bans';
+import { rerollPlayer, seasonPlayer } from '../../game/swing';
+import { AppBar, Crest, FormArrow, Rating, SwingCard, swingText, useUi } from '../common';
 import { Icon } from '../Icon';
 import { AWARD_NAMES } from '../labels';
 import { useWorld } from '../world';
@@ -17,7 +19,10 @@ const ROLE_NAMES: Record<string, string> = {
 export function PlayerView() {
   const { id } = useParams();
   const { players, teams, season } = useWorld();
-  const p = players.get(id!);
+  const ui = useUi();
+  const original = players.get(id!);
+  // Con el nivel de esta temporada: es el que usa en los partidos
+  const p = original && seasonPlayer(original);
   const stats = useLiveQuery(() => db.stats.where('playerId').equals(id!).filter((s) => s.seasonId === season.id).toArray(), [id, season.id]);
   const comps = useLiveQuery(() => db.competitions.where('seasonId').equals(season.id).toArray(), [season.id]);
   const history = useLiveQuery(() => db.playerSeasons.where('playerId').equals(id!).toArray(), [id]);
@@ -84,6 +89,11 @@ export function PlayerView() {
               <div className="small muted" style={{ marginTop: 3 }}>
                 {ROLE_NAMES[p.role]} · {p.nat}
               </div>
+              {pendingBan(p) && (
+                <div className="small" style={{ color: 'var(--loss)', marginTop: 3 }}>
+                  🟥 Sancionado · se pierde el próximo partido
+                </div>
+              )}
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 26, fontWeight: 800 }} className="tnum">
@@ -98,6 +108,14 @@ export function PlayerView() {
             {attrs.map(([l, v]) => (
               <Bar key={l} label={l} value={v} />
             ))}
+          </div>
+          <SwingCard
+            swing={p.swing}
+            season={season.label}
+            onReroll={async () => ui.toast(`${p.name}: ${swingText(await rerollPlayer(p.id))}`)}
+          />
+          <div className="small muted" style={{ padding: '8px 4px 0' }}>
+            Su nivel original es {original!.ovr}. El sorteo depende de la temporada de su equipo y se repite al empezar la siguiente.
           </div>
         </div>
 

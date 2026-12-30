@@ -6,13 +6,14 @@ import { computeStandings } from '../../game/standings';
 import { avgRating } from '../../game/stats';
 import { restoreTitle, stripTitles } from '../../game/sanctions';
 import type { CompType, Player, Team, Trophy } from '../../game/types';
-import { AppBar, Crest, FormArrow, FormDots, MatchCard, Rating, Sheet, Stepper, Tabs, useTab, useUi } from '../common';
+import { AppBar, Crest, FormArrow, FormDots, MatchCard, Rating, Sheet, Stepper, SwingBadge, SwingCard, Tabs, swingText, useTab, useUi } from '../common';
 import { Icon } from '../Icon';
 import { COMP_TROPHY_LABEL } from '../labels';
 import { injuryWeeksLeft, useCurrentWeek } from '../injury';
 import { useWorld } from '../world';
+import { pendingBan } from '../../game/bans';
 import { TRAITS } from '../../game/traits';
-import { rerollTeam } from '../../game/swing';
+import { rerollTeam, seasonPlayer } from '../../game/swing';
 import { RIVALS, headToHead } from '../../game/preview';
 import { HeadToHeadCard, MomentRow } from '../MatchParts';
 import { currentOvr, currentRatings, weightedOvr } from '../../game/level';
@@ -48,7 +49,6 @@ export function TeamView() {
   const league = leagues.find((l) => l.id === team.leagueId)!;
   const now = currentRatings(team);
   const momentum = team.momentum ?? 0;
-  const swing = team.swing ?? 0;
   const table = leagueMatches ? computeStandings(league.teams, leagueMatches, league.id) : [];
   const pos = table.findIndex((r) => r.teamId === team.id);
   const row = table[pos];
@@ -125,33 +125,18 @@ export function TeamView() {
               <div className="small muted">Racha</div>
             </div>
           </div>
-          <div style={{ marginTop: 8, display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface-2)', borderRadius: 10, padding: '8px 10px' }}>
-            {swing !== 0 && (
-              <b className="tnum" style={{ fontSize: 18, whiteSpace: 'nowrap', color: swing > 0 ? 'var(--win)' : 'var(--loss)' }}>
-                {swing > 0 ? `▲ +${swing}` : `▼ −${-swing}`}
-              </b>
-            )}
-            <div className="grow">
-              <div className="bold small">{swing > 0 ? 'Buena temporada' : swing < 0 ? 'Mala temporada' : 'Temporada normal'}</div>
-              <div className="small muted">
-                {swing > 0 ? 'Por encima de su nivel habitual' : swing < 0 ? 'Por debajo de su nivel habitual' : 'En su nivel habitual'} en la {season.label}
-              </div>
-            </div>
-            <button
-              className="btn"
-              style={{ flex: 'none', background: 'var(--surface)' }}
-              aria-label="Repetir el sorteo de este equipo"
-              onClick={async () => {
-                const now = await rerollTeam(team.id);
-                ui.toast(`${team.short}: ${now > 0 ? `buena temporada (+${now})` : now < 0 ? `mala temporada (−${-now})` : 'temporada normal'}`);
-              }}
-            >
-              <Icon name="dice" size={18} /> Repetir
-            </button>
-          </div>
+          <SwingCard
+            swing={team.swing}
+            season={season.label}
+            onReroll={async () => {
+              const swing = await rerollTeam(team.id);
+              ui.toast(`${team.short}: ${swingText(swing)}. Sus jugadores también se han sorteado de nuevo`);
+            }}
+          />
           <div className="small muted" style={{ padding: '8px 4px 0' }}>
             El nivel histórico refleja el peso y la identidad del club. El momento (largo plazo) y la racha (últimos partidos) suben o bajan el nivel con el que
-            juega hoy. Además, al empezar cada temporada un sorteo puede darle una buena (+3) o una mala temporada (−5).
+            juega hoy. Además, al empezar cada temporada un sorteo puede darle una buena (+3) o una mala temporada (−5), y sus jugadores
+            suben o bajan en consonancia.
           </div>
           {(TRAITS[team.id] ?? []).length > 0 && (
             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -182,7 +167,7 @@ function Squad({ team }: { team: Team }) {
   const { players, season } = useWorld();
   const stats = useLiveQuery(() => db.stats.where('teamId').equals(team.id).filter((s) => s.seasonId === season.id).toArray(), [team.id, season.id]);
   const week = useCurrentWeek(season.id);
-  const squad = [...players.values()].filter((p) => p.teamId === team.id).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || b.ovr - a.ovr);
+  const squad = [...players.values()].filter((p) => p.teamId === team.id).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || seasonPlayer(b).ovr - seasonPlayer(a).ovr);
   const totals = new Map<string, { apps: number; goals: number; assists: number; ratingSum: number; rated: number }>();
   for (const s of stats ?? []) {
     const t = totals.get(s.playerId) ?? { apps: 0, goals: 0, assists: 0, ratingSum: 0, rated: 0 };
@@ -213,9 +198,14 @@ function Squad({ team }: { team: Team }) {
                     <div className="grow">
                       <div className="ellipsis">{p.name}</div>
                       <div className="small muted">
-                        {p.role} · {p.ovr}
+                        {p.role} · {seasonPlayer(p).ovr} <SwingBadge value={p.swing} />
                         {t ? ` · ${t.apps} PJ · ${t.goals} G · ${t.assists} A` : ''}
                       </div>
+                      {pendingBan(p) && (
+                        <div className="small" style={{ color: 'var(--loss)' }}>
+                          🟥 Sancionado · se pierde el próximo partido
+                        </div>
+                      )}
                       {injuredWeeks(p) > 0 && (
                         <div className="small" style={{ color: 'var(--loss)' }}>
                           🚑 Lesionado · {injuredWeeks(p) === 1 ? 'vuelve la semana que viene' : `${injuredWeeks(p)} semanas de baja`}

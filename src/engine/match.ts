@@ -26,6 +26,10 @@ const SHOT_ROLE: Record<'box' | 'head' | 'out', Record<Role, number>> = {
 /** Quién da el último pase: los defensas asisten poco (los laterales algo más, sobre todo en centros). */
 const ASSIST_ROLE: Record<Role, number> = { GK: 0.01, CB: 0.05, LB: 0.3, RB: 0.3, DM: 0.35, CM: 0.75, AM: 1, LW: 1, RW: 1, ST: 0.5 };
 const ASSIST_PROB: Record<ShotKind, number> = { pen: 0, big: 0.8, head: 0.9, box: 0.78, out: 0.45 };
+/** Quien ya tiene amarilla se cuida: cuánto se reduce su probabilidad de ver la segunda. */
+const BOOKED_CARE = 0.1;
+/** Rojas directas por equipo y partido. Con la doble amarilla sale una roja en 1 de cada 20–25 partidos. */
+const STRAIGHT_RED = 0.006;
 const CARD_ROLE: Record<Role, number> = { GK: 0.15, CB: 1.3, LB: 1.2, RB: 1.2, DM: 1.5, CM: 1.1, AM: 0.8, LW: 0.7, RW: 0.7, ST: 0.8 };
 const PASS_ROLE: Record<Role, number> = { GK: 0.05, CB: 0.13, LB: 0.1, RB: 0.1, DM: 0.13, CM: 0.12, AM: 0.09, LW: 0.07, RW: 0.07, ST: 0.05 };
 const PASS_ACC: Record<Role, number> = { GK: 0.72, CB: 0.89, LB: 0.82, RB: 0.82, DM: 0.88, CM: 0.87, AM: 0.82, LW: 0.78, RW: 0.78, ST: 0.73 };
@@ -313,7 +317,7 @@ export function simulateMatch(home: SimTeam, away: SimTeam, settings: SimSetting
   const bookings = (side: Side, tick: Tick) => {
     const st = states[side];
     if (rng.chance(1.85 / 96)) {
-      const a = pickWeighted(st.onPitch(), (x) => CARD_ROLE[x.role] * (x.yellow ? 0.3 : 1));
+      const a = pickWeighted(st.onPitch(), (x) => CARD_ROLE[x.role] * (x.yellow ? BOOKED_CARE : 1));
       if (!a) return;
       a.yellow++;
       a.perf -= 0.3;
@@ -322,7 +326,7 @@ export function simulateMatch(home: SimTeam, away: SimTeam, settings: SimSetting
         others.push({ tick, ev: { t: 'card', min: tick.min, plus: tick.plus, side, player: a.p.id, color: 'R' } });
         sendOff(st, a, tick);
       }
-    } else if (rng.chance(0.012 / 96)) {
+    } else if (rng.chance(STRAIGHT_RED / 96)) {
       const a = pickWeighted(st.onPitch(), (x) => CARD_ROLE[x.role]);
       if (!a) return;
       others.push({ tick, ev: { t: 'card', min: tick.min, plus: tick.plus, side, player: a.p.id, color: 'R' } });

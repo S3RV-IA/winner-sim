@@ -41,6 +41,10 @@ export interface Player extends PlayerAttrs {
   role: Role;
   /** Lesión: no puede jugar en esa temporada hasta la semana `untilWeek` del calendario (sin incluirla). */
   injury?: { seasonId: number; untilWeek: number; weeks: number };
+  /** Expulsado en `matchId`: se pierde el siguiente partido de su equipo, sea de la competición que sea. `servedIn` es el partido en el que ya cumplió. */
+  ban?: { matchId: string; seasonId: number; slot: number; servedIn?: string };
+  /** Sorteo de esta temporada, en puntos sobre su nivel original. Depende del de su equipo; no se acumula. */
+  swing?: number;
   form: number;
 }
 

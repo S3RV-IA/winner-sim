@@ -3,7 +3,7 @@ import { seasonStartPlayerForm, seasonStartTeamForm } from '../engine/form';
 import type { MatchEvent } from '../engine/types';
 import { ballonDorScore, type TeamHonors } from './awards';
 import { currentOvr } from './level';
-import { rollSeason } from './swing';
+import { rollSeason, seasonPlayer } from './swing';
 import { createSeason } from './season';
 import { computeStandings } from './standings';
 import { avgRating } from './stats';
@@ -186,7 +186,7 @@ export async function closeSeason(): Promise<number> {
   }
   for (const p of players.values()) {
     const ps = playerSeasons.find((x) => x.playerId === p.id);
-    p.form = ps ? seasonStartPlayerForm(ps.avgRating, ps.apps, p.ovr) : 0;
+    p.form = ps ? seasonStartPlayerForm(ps.avgRating, ps.apps, seasonPlayer(p).ovr) : 0;
   }
 
   // 6) Compactar los partidos de la temporada (solo marcador, goles y expulsiones)
@@ -197,8 +197,8 @@ export async function closeSeason(): Promise<number> {
     r.players = r.players.filter((l) => l.goals || l.assists || l.id === r.mvp);
   }
 
-  // 7) Nueva temporada: antes, el sorteo de cómo llega cada equipo
-  rollSeason(teams.values());
+  // 7) Nueva temporada: antes, el sorteo de cómo llega cada equipo y cada jugador
+  rollSeason(teams.values(), players.values());
   const ranked = Object.fromEntries(leagues.map((lg) => [lg.id, tables[lg.id].map((r) => r.teamId)])) as Record<LeagueId, string[]>;
   const cupWinners = Object.fromEntries(comps.filter((c) => c.type === 'cup' && c.championId).map((c) => [c.leagueId, c.championId])) as Partial<Record<LeagueId, string>>;
   const cupRunnersUp = Object.fromEntries(comps.filter((c) => c.type === 'cup' && c.runnerUpId).map((c) => [c.leagueId, c.runnerUpId])) as Partial<Record<LeagueId, string>>;
